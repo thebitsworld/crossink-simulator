@@ -55,6 +55,15 @@ extend the base simulator environment with one of these flags:
 - `-DSIMULATOR_DEVICE_X4_CLASSIC` keeps the 800x480 framebuffer while selecting
   the buttons-only X4 Classic profile. It has no touch or frontlight, but keeps
   the Classic's RTC and USB Drive capabilities.
+- `-DSIMULATOR_DEVICE_METALIO_PLUS` (this fork) switches the framebuffer to the
+  Metalio E-INK4 Plus's 1216x684 panel and selects its board profile
+  (`metalio_plus`): touch and swipe input, the cover Home key, warm/cool
+  frontlight state and the RTC; no USB Drive. Its keys: Up/Down = Volume +/-,
+  Return = BOOT, Escape = cover Back, Right = cover Next, H = cover Home, P =
+  Power; Left does nothing (the Plus has no Left key). Firmware that keeps its
+  own X4 Pro simulator hooks may also define `-DSIMULATOR_DEVICE_X4_PRO`; the
+  Plus profile wins. The window shrinks to fit the screen when the portrait
+  panel is taller than it; input still maps to panel pixels.
 
 The sample PlatformIO files include ready-to-use `simulator_x3` and
 `simulator_x4_pro` and `simulator_x4_classic` environments.
@@ -146,7 +155,7 @@ existing **Run Simulator** task in PlatformIO's Custom folder.
 | Escape | Back                               |
 | P      | Power                              |
 | S      | Simulate sleep                     |
-| H      | X4 Pro capacitive Home key         |
+| H      | X4 Pro / Metalio Plus Home key     |
 | Mouse  | X4 Pro touch, tap, and swipe       |
 
 When the simulator is on the sleep screen, pressing any mapped simulator key wakes it. Under the hood the simulator relaunches itself and reports a synthetic power-button wake, because the native build has no real ESP deep-sleep resume path.

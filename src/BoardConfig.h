@@ -16,7 +16,20 @@
 #endif
 #define FREEINK_SERIAL_HAS_TX_TIMEOUT 1
 
-#if defined(SIMULATOR_DEVICE_STICKY)
+// Metalio E-INK4 Plus (ESP32-S31, 1216x684, FT6336U touch, cover Home/Back/Next
+// keys, volume keys, warm/cool frontlight, BQ27220, PCF8563, 4-bit SDMMC).
+// FREEINK_DEVICE_METALIO_PLUS stays undefined: in the firmware it selects the
+// Plus hardware drivers, which the simulator replaces. A firmware env may also
+// define SIMULATOR_DEVICE_X4_PRO for its own X4 Pro simulator hooks (Home key,
+// frontlight); this profile is checked first and wins.
+#if defined(SIMULATOR_DEVICE_METALIO_PLUS)
+#define FREEINK_DEVICE_X4 0
+#define FREEINK_DEVICE_X3 0
+#define FREEINK_DEVICE_X4PRO 0
+#define FREEINK_DEVICE_X4CLASSIC 0
+#define FREEINK_DEVICE_STICKY 0
+#define FREEINK_SIM_METALIO_PLUS 1
+#elif defined(SIMULATOR_DEVICE_STICKY)
 #define FREEINK_DEVICE_X4 0
 #define FREEINK_DEVICE_X3 0
 #define FREEINK_DEVICE_X4PRO 0
@@ -55,18 +68,22 @@
 #define FREEINK_MCU_S3 \
   (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_STICKY)
 #define FREEINK_MCU_ESP32 0
+#ifndef FREEINK_SIM_METALIO_PLUS
+#define FREEINK_SIM_METALIO_PLUS 0
+#endif
+#define FREEINK_MCU_S31 (FREEINK_SIM_METALIO_PLUS)
 
-#define FREEINK_CAP_TOUCH (FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO)
-#define FREEINK_CAP_FRONTLIGHT (FREEINK_DEVICE_X4PRO)
-#define FREEINK_CAP_WARMLIGHT (FREEINK_DEVICE_X4PRO)
+#define FREEINK_CAP_TOUCH (FREEINK_SIM_METALIO_PLUS || FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO)
+#define FREEINK_CAP_FRONTLIGHT (FREEINK_SIM_METALIO_PLUS || FREEINK_DEVICE_X4PRO)
+#define FREEINK_CAP_WARMLIGHT (FREEINK_SIM_METALIO_PLUS || FREEINK_DEVICE_X4PRO)
 // USB Drive is enabled for the X4 Pro and X4 Classic simulator environments
 // and is backed by the host filesystem rather than a physical USB-MSC controller.
 #define FREEINK_CAP_USB_MSC (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC)
 #define FREEINK_BATTERY_I2C_GAUGE \
-  (FREEINK_DEVICE_X3 || FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO || \
+  (FREEINK_SIM_METALIO_PLUS || FREEINK_DEVICE_X3 || FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO || \
    FREEINK_DEVICE_X4CLASSIC)
 #define FREEINK_CAP_RTC \
-  (FREEINK_DEVICE_X3 || FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO || \
+  (FREEINK_SIM_METALIO_PLUS || FREEINK_DEVICE_X3 || FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO || \
    FREEINK_DEVICE_X4CLASSIC)
 #define FREEINK_CAP_TEMP_HUMIDITY (FREEINK_DEVICE_STICKY)
 #define FREEINK_CAP_IMU (FREEINK_DEVICE_X3 || FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4CLASSIC)
@@ -75,7 +92,7 @@
 #define FREEINK_CAP_MIC (FREEINK_DEVICE_STICKY)
 #define FREEINK_CAP_BUZZER (FREEINK_DEVICE_STICKY)
 #define FREEINK_CAP_LED 0
-#define FREEINK_SD_SDMMC (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC)
+#define FREEINK_SD_SDMMC (FREEINK_SIM_METALIO_PLUS || FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC)
 
 namespace BoardConfig {
 
@@ -85,6 +102,7 @@ enum class Board {
   XteinkX4Pro,
   XteinkX4Classic,
   Sticky,
+  MetalioPlus,
 };
 
 struct BoardProfile {
@@ -99,8 +117,12 @@ inline constexpr BoardProfile XTEINK_X4_PRO = {Board::XteinkX4Pro,
 inline constexpr BoardProfile XTEINK_X4_CLASSIC = {Board::XteinkX4Classic,
                                                    "xteink_x4_classic"};
 inline constexpr BoardProfile STICKY = {Board::Sticky, "sticky"};
+inline constexpr BoardProfile METALIO_PLUS = {Board::MetalioPlus,
+                                              "metalio_plus"};
 
-#if defined(SIMULATOR_DEVICE_STICKY)
+#if defined(SIMULATOR_DEVICE_METALIO_PLUS)
+inline BoardProfile ACTIVE = METALIO_PLUS;
+#elif defined(SIMULATOR_DEVICE_STICKY)
 inline BoardProfile ACTIVE = STICKY;
 #elif defined(SIMULATOR_DEVICE_X4_PRO)
 inline BoardProfile ACTIVE = XTEINK_X4_PRO;
@@ -129,6 +151,9 @@ inline bool selectDevice(Board board) {
   case Board::Sticky:
     ACTIVE = STICKY;
     return true;
+  case Board::MetalioPlus:
+    ACTIVE = METALIO_PLUS;
+    return true;
   }
   return false;
 }
@@ -136,9 +161,11 @@ inline bool selectDevice(Board board) {
 inline bool isX4Pro() { return ACTIVE.board == Board::XteinkX4Pro; }
 inline bool isX4Classic() { return ACTIVE.board == Board::XteinkX4Classic; }
 inline bool isSticky() { return ACTIVE.board == Board::Sticky; }
-inline bool hasTouch() { return isX4Pro() || isSticky(); }
-inline bool hasHomeKey() { return isX4Pro(); }
-inline bool hasPwmFrontlight() { return isX4Pro(); }
+inline bool isMetalioPlus() { return ACTIVE.board == Board::MetalioPlus; }
+inline bool hasTouch() { return isX4Pro() || isSticky() || isMetalioPlus(); }
+// The Plus's cover Home key reaches the firmware as the touch Home key.
+inline bool hasHomeKey() { return isX4Pro() || isMetalioPlus(); }
+inline bool hasPwmFrontlight() { return isX4Pro() || isMetalioPlus(); }
 
 inline auto &serialTransport() {
   static HWCDC transport;

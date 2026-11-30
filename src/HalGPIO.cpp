@@ -43,10 +43,17 @@ static constexpr unsigned long TOUCH_SWIPE_MAX_MS = 700;
 static constexpr unsigned long TOUCH_LONG_PRESS_MS = 500;
 static constexpr unsigned long HOME_KEY_LONG_PRESS_MS = 700;
 
+// Metalio E-INK4 Plus: Escape = cover Back, Return = BOOT (confirm),
+// Right = cover Next, Up/Down = Volume +/-, P = Power, H = cover Home. The
+// Plus has no Left key, so Left does nothing there.
 static const SDL_Scancode buttonScancode[NUM_BUTTONS] = {
     SDL_SCANCODE_ESCAPE, // BTN_BACK
     SDL_SCANCODE_RETURN, // BTN_CONFIRM
+#if defined(SIMULATOR_DEVICE_METALIO_PLUS)
+    SDL_SCANCODE_UNKNOWN, // BTN_LEFT: none on the Plus
+#else
     SDL_SCANCODE_LEFT,   // BTN_LEFT
+#endif
     SDL_SCANCODE_RIGHT,  // BTN_RIGHT
     SDL_SCANCODE_UP,     // BTN_UP
     SDL_SCANCODE_DOWN,   // BTN_DOWN
@@ -458,7 +465,10 @@ static int scancodeToButton(SDL_Scancode sc) {
 }
 
 void HalGPIO::begin() {
-#if defined(SIMULATOR_DEVICE_STICKY)
+#if defined(SIMULATOR_DEVICE_METALIO_PLUS)
+  _deviceType = DeviceType::X4;
+  BoardConfig::selectDevice(BoardConfig::Board::MetalioPlus);
+#elif defined(SIMULATOR_DEVICE_STICKY)
   _deviceType = DeviceType::X4;
   BoardConfig::selectDevice(BoardConfig::Board::Sticky);
 #elif defined(SIMULATOR_DEVICE_X4_PRO)
@@ -489,7 +499,8 @@ bool HalGPIO::hasEdgeSideButtons() const {
   return BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX3 ||
          BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX4Pro ||
          BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX4Classic ||
-         BoardConfig::ACTIVE.board == BoardConfig::Board::Sticky;
+         BoardConfig::ACTIVE.board == BoardConfig::Board::Sticky ||
+         BoardConfig::ACTIVE.board == BoardConfig::Board::MetalioPlus;
 }
 
 void HalGPIO::beginFrame() {

@@ -16,6 +16,7 @@ constexpr char kFullMonthNames[][10] = {
 
 void HalClock::begin() {
 #if defined(SIMULATOR_DEVICE_X3) || defined(SIMULATOR_DEVICE_X4_PRO) || \
+    defined(SIMULATOR_DEVICE_METALIO_PLUS) || \
     defined(SIMULATOR_DEVICE_STICKY)
   _available = true;
 #else

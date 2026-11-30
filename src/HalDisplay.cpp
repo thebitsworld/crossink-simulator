@@ -297,6 +297,27 @@ static void getLogicalWindowSize(GfxRenderer::Orientation orientation,
                        : SIMULATOR_VISIBLE_WINDOW_HEIGHT;
 }
 
+// The renderer keeps the panel's logical size through SDL_RenderSetLogicalSize
+// (which also maps mouse events back to logical pixels); only the OS window
+// shrinks when it would not fit the display, e.g. the Plus's 1212-px portrait.
+static void fitWindowToDisplay(int logicalW, int logicalH, int *outW,
+                               int *outH) {
+  *outW = logicalW;
+  *outH = logicalH;
+  SDL_Rect usable;
+  if (SDL_GetDisplayUsableBounds(0, &usable) != 0 || usable.w <= 0 ||
+      usable.h <= 0)
+    return;
+  // Leave room for the title bar.
+  const double maxH = usable.h - 48.0;
+  const double scale = std::min({1.0, usable.w / static_cast<double>(logicalW),
+                                 maxH / logicalH});
+  if (scale >= 1.0 || scale <= 0.0)
+    return;
+  *outW = std::max(1, static_cast<int>(logicalW * scale));
+  *outH = std::max(1, static_cast<int>(logicalH * scale));
+}
+
 static void applyWindowGeometryIfNeeded(GfxRenderer::Orientation orientation) {
   if (!window || !sdl_renderer)
     return;
@@ -307,7 +328,10 @@ static void applyWindowGeometryIfNeeded(GfxRenderer::Orientation orientation) {
   if (winW == currentWindowWidth && winH == currentWindowHeight)
     return;
 
-  SDL_SetWindowSize(window, winW, winH);
+  int osW = 0;
+  int osH = 0;
+  fitWindowToDisplay(winW, winH, &osW, &osH);
+  SDL_SetWindowSize(window, osW, osH);
   SDL_RenderSetLogicalSize(sdl_renderer, winW, winH);
   currentWindowWidth = winW;
   currentWindowHeight = winH;
@@ -316,7 +340,9 @@ static void applyWindowGeometryIfNeeded(GfxRenderer::Orientation orientation) {
 HalDisplay::HalDisplay() {}
 HalDisplay::~HalDisplay() {}
 
-#if defined(SIMULATOR_DEVICE_STICKY)
+#if defined(SIMULATOR_DEVICE_METALIO_PLUS)
+static constexpr const char *WINDOW_TITLE = "Simulator - Metalio E-INK4 Plus";
+#elif defined(SIMULATOR_DEVICE_STICKY)
 static constexpr const char *WINDOW_TITLE =
     "Simulator - Seeed Studio XIAO ePaper Display Board (3.97\")";
 #elif defined(SIMULATOR_DEVICE_X4_PRO)
@@ -343,8 +369,11 @@ void HalDisplay::begin() {
 
   // SDL_WINDOW_ALLOW_HIGHDPI lets the renderer use full Retina/HiDPI pixels on
   // macOS so we get crisp 1:1 rendering instead of a blurry upscale.
+  int osW = 0;
+  int osH = 0;
+  fitWindowToDisplay(winW, winH, &osW, &osH);
   window = SDL_CreateWindow(WINDOW_TITLE, SDL_WINDOWPOS_UNDEFINED,
-                            SDL_WINDOWPOS_UNDEFINED, winW, winH,
+                            SDL_WINDOWPOS_UNDEFINED, osW, osH,
                             SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
   sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
@@ -376,8 +405,8 @@ void HalDisplay::drawImage(const uint8_t *imageData, uint16_t x, uint16_t y,
     const uint16_t destY = y + row;
     if (destY >= DISPLAY_HEIGHT)
       break;
-    const uint16_t destOffset = destY * DISPLAY_WIDTH_BYTES + (x / 8);
-    const uint16_t srcOffset = row * imageWidthBytes;
+    const uint32_t destOffset = destY * DISPLAY_WIDTH_BYTES + (x / 8);
+    const uint32_t srcOffset = row * imageWidthBytes;
     for (uint16_t col = 0; col < imageWidthBytes; col++) {
       if ((x / 8 + col) >= DISPLAY_WIDTH_BYTES)
         break;
@@ -395,8 +424,8 @@ void HalDisplay::drawImageTransparent(const uint8_t *imageData, uint16_t x,
     const uint16_t destY = y + row;
     if (destY >= DISPLAY_HEIGHT)
       break;
-    const uint16_t destOffset = destY * DISPLAY_WIDTH_BYTES + (x / 8);
-    const uint16_t srcOffset = row * imageWidthBytes;
+    const uint32_t destOffset = destY * DISPLAY_WIDTH_BYTES + (x / 8);
+    const uint32_t srcOffset = row * imageWidthBytes;
     for (uint16_t col = 0; col < imageWidthBytes; col++) {
       if ((x / 8 + col) >= DISPLAY_WIDTH_BYTES)
         break;

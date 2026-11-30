@@ -58,7 +58,9 @@ A successful build against `simulator=symlink://../crossink-simulator` validates
 ## Device profiles and input mapping
 
 [src/BoardConfig.h](src/BoardConfig.h) selects X4 by default,
-`SIMULATOR_DEVICE_X3` for X3, and `SIMULATOR_DEVICE_X4_PRO` for X4 Pro. Keep
+`SIMULATOR_DEVICE_X3` for X3, and `SIMULATOR_DEVICE_X4_PRO` for X4 Pro, and (this fork) `SIMULATOR_DEVICE_METALIO_PLUS`
+for the Metalio E-INK4 Plus (1216x684; checked before every other profile, so a
+firmware env may define it together with `SIMULATOR_DEVICE_X4_PRO`). Keep
 the reported board capabilities aligned with the firmware SDK. X4 Pro uses the
 same 800x480 display geometry as X4 but adds touch, a capacitive Home key,
 frontlight state, inversion, and an RTC.
