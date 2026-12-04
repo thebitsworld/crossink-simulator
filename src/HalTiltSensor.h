@@ -59,6 +59,12 @@ public:
               const uint8_t /*sensitivity*/) {
     update(mode, direction, orientation, inReader);
   }
+  // Auto-rotate (Metalio Plus): the simulator has no accelerometer, so the device never turns.
+  void update(const uint8_t mode, const uint8_t direction, const uint8_t orientation, const bool inReader,
+              const uint8_t sensitivity, const bool /*autoRotate*/) {
+    update(mode, direction, orientation, inReader, sensitivity);
+  }
+  bool wasRotated(uint8_t& /*orientation*/) { return false; }
   bool wasTiltedForward() { return false; }
   bool wasTiltedBack() { return false; }
   bool hadActivity() { return false; }
