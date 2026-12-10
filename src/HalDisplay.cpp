@@ -304,6 +304,13 @@ static void fitWindowToDisplay(int logicalW, int logicalH, int *outW,
                                int *outH) {
   *outW = logicalW;
   *outH = logicalH;
+  // Screenshots are read back from the window: keep it at panel size when there is no screen to fit (the
+  // offscreen and dummy drivers) or when CROSSPOINT_SIM_FULL_SIZE asks for it.
+  const char *driver = SDL_GetCurrentVideoDriver();
+  if (std::getenv("CROSSPOINT_SIM_FULL_SIZE") != nullptr ||
+      (driver != nullptr &&
+       (std::strcmp(driver, "offscreen") == 0 || std::strcmp(driver, "dummy") == 0)))
+    return;
   SDL_Rect usable;
   if (SDL_GetDisplayUsableBounds(0, &usable) != 0 || usable.w <= 0 ||
       usable.h <= 0)

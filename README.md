@@ -177,7 +177,10 @@ tests possible without desktop-control permissions:
   also accepted for existing scripts.
 - `CROSSPOINT_SIM_SCREENSHOTS` saves BMP screenshots as
   `<milliseconds>:<path>`, separated by semicolons. Create the destination
-  directory before running the simulator.
+  directory before running the simulator. Screenshots are at the panel's size
+  with `SDL_VIDEODRIVER=offscreen` (or `dummy`); with a real window, a panel
+  taller than the screen (the Metalio Plus) shrinks the window and its
+  screenshots unless `CROSSPOINT_SIM_FULL_SIZE` is set.
 - A sleep/wake test starts a fresh simulator process, matching the existing
   deep-sleep model. Set `CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_WAKE` and
   `CROSSPOINT_SIM_SCREENSHOTS_AFTER_WAKE` for that second process. The
