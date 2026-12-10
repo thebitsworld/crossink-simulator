@@ -297,6 +297,15 @@ static void getLogicalWindowSize(GfxRenderer::Orientation orientation,
                        : SIMULATOR_VISIBLE_WINDOW_HEIGHT;
 }
 
+// Without a screen (offscreen, dummy driver) a window keeps the framebuffer it was created with: resized to
+// landscape, it drew into a portrait-wide buffer and the picture was cut at the portrait width. A headless turn
+// therefore makes the window, renderer and texture again at the new size.
+static bool headlessVideo() {
+  const char *driver = SDL_GetCurrentVideoDriver();
+  return driver != nullptr && (std::strcmp(driver, "offscreen") == 0 || std::strcmp(driver, "dummy") == 0);
+}
+static void recreateHeadlessWindow(int width, int height);
+
 // The renderer keeps the panel's logical size through SDL_RenderSetLogicalSize
 // (which also maps mouse events back to logical pixels); only the OS window
 // shrinks when it would not fit the display, e.g. the Plus's 1212-px portrait.
@@ -306,10 +315,7 @@ static void fitWindowToDisplay(int logicalW, int logicalH, int *outW,
   *outH = logicalH;
   // Screenshots are read back from the window: keep it at panel size when there is no screen to fit (the
   // offscreen and dummy drivers) or when CROSSPOINT_SIM_FULL_SIZE asks for it.
-  const char *driver = SDL_GetCurrentVideoDriver();
-  if (std::getenv("CROSSPOINT_SIM_FULL_SIZE") != nullptr ||
-      (driver != nullptr &&
-       (std::strcmp(driver, "offscreen") == 0 || std::strcmp(driver, "dummy") == 0)))
+  if (std::getenv("CROSSPOINT_SIM_FULL_SIZE") != nullptr || headlessVideo())
     return;
   SDL_Rect usable;
   if (SDL_GetDisplayUsableBounds(0, &usable) != 0 || usable.w <= 0 ||
@@ -335,6 +341,10 @@ static void applyWindowGeometryIfNeeded(GfxRenderer::Orientation orientation) {
   if (winW == currentWindowWidth && winH == currentWindowHeight)
     return;
 
+  if (headlessVideo()) {
+    recreateHeadlessWindow(winW, winH);
+    return;
+  }
   int osW = 0;
   int osH = 0;
   fitWindowToDisplay(winW, winH, &osW, &osH);
@@ -361,6 +371,20 @@ static constexpr const char *WINDOW_TITLE = "Simulator - XTEINK X3";
 #else
 static constexpr const char *WINDOW_TITLE = "Simulator - XTEINK X4";
 #endif
+
+static void recreateHeadlessWindow(const int width, const int height) {
+  SDL_DestroyTexture(texture);
+  SDL_DestroyRenderer(sdl_renderer);
+  SDL_DestroyWindow(window);
+  window = SDL_CreateWindow(WINDOW_TITLE, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height,
+                            SDL_WINDOW_SHOWN);
+  sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
+  SDL_RenderSetLogicalSize(sdl_renderer, width, height);
+  texture = SDL_CreateTexture(sdl_renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+                              HalDisplay::DISPLAY_WIDTH, HalDisplay::DISPLAY_HEIGHT);
+  currentWindowWidth = width;
+  currentWindowHeight = height;
+}
 
 void HalDisplay::begin() {
   if (SDL_Init(SDL_INIT_VIDEO) < 0) {
